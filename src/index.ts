@@ -61,12 +61,7 @@ const QuerySchema = z.object({
 		.transform((val) => parseInt(val))
 		.pipe(z.number().min(1))
 		.openapi({
-			param: {
-				name: 'length',
-				in: 'query',
-			},
 			description: 'Number of words in each code',
-			example: '3',
 		}),
 	qty: z
 		.string()
@@ -74,12 +69,7 @@ const QuerySchema = z.object({
 		.transform((val) => parseInt(val))
 		.pipe(z.number().min(1))
 		.openapi({
-			param: {
-				name: 'qty',
-				in: 'query',
-			},
 			description: 'Number of codes to generate',
-			example: '1',
 		}),
 	maxWordLength: z
 		.string()
@@ -87,12 +77,7 @@ const QuerySchema = z.object({
 		.pipe(z.number().min(1))
 		.optional()
 		.openapi({
-			param: {
-				name: 'maxWordLength',
-				in: 'query',
-			},
 			description: 'Maximum length of words to use (optional, default: no limit)',
-			example: '4',
 		}),
 	format: z
 		.enum(['text', 'csv', 'json'])
