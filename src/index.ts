@@ -94,6 +94,17 @@ const QuerySchema = z.object({
 			description: 'Maximum length of words to use (optional, default: no limit)',
 			example: '4',
 		}),
+	format: z
+		.enum(['text', 'csv', 'json'])
+		.default('text')
+		.openapi({
+			param: {
+				name: 'format',
+				in: 'query',
+			},
+			description: 'Output format: text (newline-separated), csv, or json (array)',
+			example: 'text',
+		}),
 });
 
 const ErrorSchema = z
@@ -116,7 +127,7 @@ const generateCodesRoute = createRoute({
 			content: {
 				'text/plain': {
 					schema: z.string().openapi({
-						example: 'abandon-ability-able',
+						example: 'abandon-ability-able\nabsorb-abstract-absurd',
 					}),
 				},
 				'text/csv': {
@@ -124,8 +135,13 @@ const generateCodesRoute = createRoute({
 						example: 'code\n"abandon-ability-able"\n"absorb-abstract-absurd"',
 					}),
 				},
+				'application/json': {
+					schema: z.array(z.string()).openapi({
+						example: ['abandon-ability-able', 'absorb-abstract-absurd'],
+					}),
+				},
 			},
-			description: 'Generated code(s). Single code as plain text, multiple codes as CSV.',
+			description: 'Generated codes in requested format. Text uses newlines, CSV includes headers, JSON returns array of codes.',
 		},
 		400: {
 			content: {
@@ -149,10 +165,41 @@ const generateCodesRoute = createRoute({
 // Create Hono app
 const app = new OpenAPIHono();
 
+// Root route - redirect to documentation
+app.get('/', (c) => {
+	return c.json({
+		message: 'Code Generator API',
+		description: 'Generate secure codes using BIP-39 wordlist',
+		endpoints: {
+			generate: '/generate - Generate codes with query parameters',
+			docs: '/scalar - Interactive API documentation',
+			openapi: '/doc - Raw OpenAPI specification',
+		},
+		examples: {
+			text: '/generate?length=3&qty=5&format=text',
+			csv: '/generate?length=3&qty=5&format=csv',
+			json: '/generate?length=3&qty=5&format=json',
+		},
+	});
+});
+
 // Main route handler
 app.openapi(generateCodesRoute, async (c) => {
 	try {
-		const { length, qty, maxWordLength } = c.req.valid('query');
+		const { length, qty, maxWordLength, format } = c.req.valid('query');
+
+		// Determine format from query parameter or Accept header
+		const acceptHeader = c.req.header('Accept') || '';
+		let outputFormat = format;
+
+		// Override format based on Accept header if not explicitly set
+		if (format === 'text') {
+			if (acceptHeader.includes('application/json')) {
+				outputFormat = 'json';
+			} else if (acceptHeader.includes('text/csv') || acceptHeader.includes('application/csv')) {
+				outputFormat = 'csv';
+			}
+		}
 
 		// Download wordlist
 		const allWords = await downloadWordlist();
@@ -171,14 +218,20 @@ app.openapi(generateCodesRoute, async (c) => {
 			codes.push(generateCode(filteredWords, length));
 		}
 
-		// Return response based on quantity
-		if (qty === 1) {
-			return c.text(codes[0]);
-		} else {
+		// Return response based on format
+		if (outputFormat === 'csv') {
 			const csv = formatCsv(codes);
 			c.header('Content-Type', 'text/csv');
 			c.header('Content-Disposition', `attachment; filename="codes-${qty}.csv"`);
 			return c.text(csv);
+		} else if (outputFormat === 'json') {
+			// JSON format - simple array of codes
+			return c.json(codes);
+		} else {
+			// Text format with newlines
+			const text = codes.join('\n');
+			c.header('Content-Type', 'text/plain');
+			return c.text(text);
 		}
 	} catch (error) {
 		return c.json({ error: `Error: ${error}` }, 500);
