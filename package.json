@@ -14,5 +14,11 @@
 		"typescript": "^5.5.2",
 		"vitest": "~3.2.0",
 		"wrangler": "^4.32.0"
+	},
+	"dependencies": {
+		"@hono/zod-openapi": "^1.1.0",
+		"@scalar/hono-api-reference": "^0.9.15",
+		"hono": "^4.9.4",
+		"zod": "^4.1.1"
 	}
 }
